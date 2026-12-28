@@ -15,7 +15,7 @@ const SITTING = /^[abcdehiklmnorstuvwxzA-IK-PR-Z0-9]$/;
 const HANGING = /^[gpqy]$/;
 
 // Typographic characters that can borrow a written one.
-const STAND_INS: Record<string, string> = { "‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-" };
+const STAND_INS: Record<string, string> = { "‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "\u2014": "-" };
 
 export const standIn = (char: string) => STAND_INS[char] ?? char;
 
