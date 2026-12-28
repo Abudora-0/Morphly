@@ -1,6 +1,7 @@
 import {
   DEFAULT_EXPORT_OPTIONS,
   EXPORT_FORMATS,
+  FINISHES,
   HAND_IDS,
   INK_NAMES,
   PAPERS,
@@ -73,6 +74,7 @@ export function readExportPreferences(storage: StorageLike | undefined = default
         paper: pickFrom(notes.paper, PAPERS, defaults.options.notes.paper),
         ink: pickFrom(notes.ink, INK_NAMES, defaults.options.notes.ink),
         textSize: pickSize(notes.textSize, defaults.options.notes.textSize),
+        finish: pickFrom(notes.finish, FINISHES, defaults.options.notes.finish),
         pageSize: pickFrom(notes.pageSize, ["letter", "a4"] as const, defaults.options.notes.pageSize),
       },
     },

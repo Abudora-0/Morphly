@@ -5,7 +5,7 @@ export default function HandPicker({ value, onChange }: { value: HandId; onChang
   return (
     <div role="group" aria-label="Handwriting" className="py-2">
       <span className="font-mono text-[11px] uppercase tracking-wider text-ink-soft">Handwriting</span>
-      <div className="mt-2 grid grid-cols-2 gap-px border border-line bg-line">
+      <div className="mt-2 grid grid-cols-3 gap-px border border-line bg-line">
         {HAND_IDS.map((id) => (
           <button
             key={id}

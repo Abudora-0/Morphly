@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { MAX_TEXT_LENGTH } from "@/lib/limits";
 import { Icon } from "@/components/ui/Icon";
-import { PenToolbar } from "@/components/workspace/PenToolbar";
+import { PenToolbar, shortcutTool, styleSelection } from "@/components/workspace/PenToolbar";
 
 type InputPanelProps = {
   value: string;
@@ -196,6 +196,12 @@ export function InputPanel({
         dir="auto"
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          const tool = shortcutTool(e, penTools);
+          if (!tool) return;
+          e.preventDefault();
+          styleSelection(e.currentTarget, tool, onChange);
+        }}
         placeholder={
           "Paste raw text or AI output here, from ChatGPT, Claude, Gemini, or anywhere else.\n\nMarkdown-style structure (# headings, - lists, | tables |) will carry over into the exported file.\n\nYou can also drop a .md or .txt file anywhere on this panel."
         }

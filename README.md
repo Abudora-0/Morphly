@@ -30,7 +30,7 @@ Morphly converts pasted text, whether Markdown or raw output from ChatGPT, Claud
 ## Features
 
 - Word, Excel and PowerPoint exports are real Office files. Headings, lists and tables use native Word styles, each table becomes its own Excel sheet with a filter, and headings start new slides.
-- Handwritten notes, for English text, come in ten handwriting styles. Choose the ink, paper, lines and writing size, and make single words bold, coloured, underlined, highlighted or bigger.
+- Handwritten notes, for English text, come in eighteen handwriting styles. Choose the ink, paper, lines and writing size, style single words, and give the pages the look of a phone photo.
 - Nested and numbered lists, task boxes, footnotes, links and code blocks survive the conversion.
 - Long content continues on a new slide instead of running off the edge.
 - Each format has its own options: page size and title page for Word, overview sheet and frozen header for Excel, slide size and title slide for PowerPoint.
@@ -41,9 +41,9 @@ Morphly converts pasted text, whether Markdown or raw output from ChatGPT, Claud
 
 Choose Notes .pdf in the workspace. The panel previews the first four pages, and Export .pdf saves all of them.
 
-The settings on the right cover the handwriting (ten styles), text size, ink (five colours), paper (white, cream or yellow), lines (ruled, grid, dots or plain) and page size (A4 or Letter).
+The settings on the right cover the handwriting (eighteen styles), text size, ink (five colours), paper (white, cream or yellow), lines (ruled, grid, dots or plain), look and page size (A4 or Letter). The Photo look tilts the page slightly and adds uneven light, shadow and grain.
 
-To style particular words, select them in the text box and press a button above it. Bold is ordinary Markdown. The other buttons add small tags, which you can also type yourself:
+To style particular words, select them in the text box and press a button above it, or use Ctrl+B, Ctrl+I and Ctrl+U (Cmd on a Mac). Bold and italic are ordinary Markdown, so those two shortcuts work for every format. The other buttons add small tags, which you can also type yourself:
 
 ```
 {red}red ink{/red}   {blue}blue{/blue}   {green}green{/green}

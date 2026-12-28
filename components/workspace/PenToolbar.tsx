@@ -1,10 +1,11 @@
 import type { RefObject } from "react";
 import { INK_NAMES } from "@/lib/exportFormat";
 import { INKS } from "@/lib/notes/draw";
-import { applyPenTool, type PenTool } from "@/lib/notes/penTools";
+import { applyShortcut, type PenTool } from "@/lib/notes/penTools";
 
 const STYLES: { tool: PenTool; label: string; className?: string }[] = [
   { tool: "bold", label: "Bold", className: "font-bold" },
+  { tool: "italic", label: "Italic", className: "italic" },
   { tool: "underline", label: "Underline", className: "underline underline-offset-2" },
   { tool: "highlight", label: "Highlight", className: "bg-[#ffd60a]/50 px-1" },
   { tool: "big", label: "Bigger" },
@@ -15,20 +16,37 @@ type PenToolbarProps = {
   onChange: (value: string) => void;
 };
 
-export function PenToolbar({ textarea, onChange }: PenToolbarProps) {
-  function apply(tool: PenTool) {
-    const field = textarea.current;
-    if (!field) return;
-    const edit = applyPenTool(field.value, field.selectionStart, field.selectionEnd, tool);
-    if (!edit) return;
+const SHORTCUTS: Partial<Record<string, PenTool>> = { b: "bold", i: "italic", u: "underline" };
 
-    field.focus();
+/** Ctrl (or Cmd) with B, I or U. Underline only exists on handwritten pages. */
+export function shortcutTool(e: React.KeyboardEvent, penTools: boolean): PenTool | null {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return null;
+  const tool = SHORTCUTS[e.key.toLowerCase()];
+  return tool && (penTools || tool !== "underline") ? tool : null;
+}
+
+export function styleSelection(field: HTMLTextAreaElement, tool: PenTool, onChange: (value: string) => void) {
+  const { value, selectionStart, selectionEnd } = field;
+  const { edit, select } = applyShortcut(value, selectionStart, selectionEnd, tool);
+  field.focus();
+  if (edit) {
     field.setSelectionRange(edit.from, edit.to);
     // insertText keeps Ctrl+Z working; setting the value would not.
-    if (!document.execCommand?.("insertText", false, edit.insert)) {
-      onChange(field.value.slice(0, edit.from) + edit.insert + field.value.slice(edit.to));
+    const command = edit.insert ? "insertText" : "delete";
+    if (!document.execCommand?.(command, false, edit.insert)) {
+      onChange(value.slice(0, edit.from) + edit.insert + value.slice(edit.to));
+      // The new text is only there after React has rendered it.
+      requestAnimationFrame(() => field.setSelectionRange(...select));
+      return;
     }
-    requestAnimationFrame(() => field.setSelectionRange(edit.from, edit.from + edit.insert.length));
+  }
+  // At once, so the next key typed lands in the right place.
+  field.setSelectionRange(...select);
+}
+
+export function PenToolbar({ textarea, onChange }: PenToolbarProps) {
+  function apply(tool: PenTool) {
+    if (textarea.current) styleSelection(textarea.current, tool, onChange);
   }
 
   const button =
@@ -62,7 +80,7 @@ export function PenToolbar({ textarea, onChange }: PenToolbarProps) {
         ))}
       </span>
       <span className="ml-auto hidden font-mono text-[10px] uppercase tracking-wider text-ink-soft/70 xl:block">
-        Select words, then pick a style
+        Ctrl+B, Ctrl+I, Ctrl+U
       </span>
     </div>
   );

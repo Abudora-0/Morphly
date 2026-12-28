@@ -6,6 +6,7 @@ import { drawPage, fontString } from "./draw";
 import { HANDS } from "./hands";
 import { layoutNotes, PAGE_SIZES, type Page } from "./layout";
 import { buildPdf, type PdfImage } from "./pdf";
+import { photograph } from "./photo";
 
 export type Notes = {
   pageCount: number;
@@ -15,7 +16,7 @@ export type Notes = {
 };
 
 export async function prepareNotes(doc: MorphlyDocument, options: NotesOptions): Promise<Notes> {
-  const { family, scale } = HANDS[options.hand];
+  const { family, scale, joined } = HANDS[options.hand];
   await loadFont(doc, family);
 
   const paper = PAGE_SIZES[options.pageSize];
@@ -27,18 +28,23 @@ export async function prepareNotes(doc: MorphlyDocument, options: NotesOptions):
     context.font = fontString(style, family, scale);
     return context.measureText(text).width;
   });
-  const settings = { size, ruling: options.ruling, paper: options.paper, ink: options.ink, family, scale };
+  const settings = { size, ruling: options.ruling, paper: options.paper, ink: options.ink, family, scale, joined };
+  const flat = document.createElement("canvas");
 
   return {
     pageCount: pages.length,
     width: paper.width,
     height: paper.height,
     draw(canvas, index, zoom) {
-      canvas.width = Math.round(paper.width * zoom);
-      canvas.height = Math.round(paper.height * zoom);
-      const ctx = canvas.getContext("2d")!;
+      const sheet = options.finish === "photo" ? flat : canvas;
+      for (const target of [canvas, sheet]) {
+        target.width = Math.round(paper.width * zoom);
+        target.height = Math.round(paper.height * zoom);
+      }
+      const ctx = sheet.getContext("2d")!;
       ctx.scale(zoom * writing, zoom * writing);
       drawPage(ctx, pages[index], settings, index + 1);
+      if (sheet !== canvas) photograph(canvas.getContext("2d")!, sheet, index + 1);
     },
   };
 }

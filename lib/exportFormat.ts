@@ -17,6 +17,14 @@ export type PptxOptions = {
 };
 
 export const HAND_IDS = [
+  "nothing",
+  "reenie",
+  "zeyada",
+  "cedarville",
+  "aurore",
+  "sunrise",
+  "mynerve",
+  "rainbow",
   "kalam",
   "caveat",
   "patrick",
@@ -31,6 +39,8 @@ export const HAND_IDS = [
 export const RULINGS = ["ruled", "grid", "dotted", "plain"] as const;
 export const PAPERS = ["white", "cream", "yellow"] as const;
 export const INK_NAMES = ["blue", "black", "red", "green", "purple"] as const;
+/** A flat page, or one that looks photographed. */
+export const FINISHES = ["clean", "photo"] as const;
 export const TEXT_SIZE = { min: 70, max: 150, step: 10 };
 
 export type HandId = (typeof HAND_IDS)[number];
@@ -44,6 +54,7 @@ export type NotesOptions = {
   ink: InkName;
   /** Percent of the normal writing size. */
   textSize: number;
+  finish: (typeof FINISHES)[number];
   pageSize: "letter" | "a4";
 };
 
@@ -60,5 +71,5 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
   docx: { pageSize: "letter", titlePage: false },
   xlsx: { includeOverview: true, freezeHeader: true },
   pptx: { slideSize: "16:9", titleSlide: true },
-  notes: { hand: "kalam", ruling: "ruled", paper: "cream", ink: "blue", textSize: 100, pageSize: "a4" },
+  notes: { hand: "nothing", ruling: "ruled", paper: "cream", ink: "blue", textSize: 100, finish: "clean", pageSize: "a4" },
 };

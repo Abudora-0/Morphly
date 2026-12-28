@@ -23,7 +23,7 @@ const FULL = {
     docx: { pageSize: "a4", titlePage: true },
     xlsx: { includeOverview: false, freezeHeader: false },
     pptx: { slideSize: "4:3", titleSlide: false },
-    notes: { hand: "apple", ruling: "dotted", paper: "yellow", ink: "red", textSize: 130, pageSize: "letter" },
+    notes: { hand: "apple", ruling: "dotted", paper: "yellow", ink: "red", textSize: 130, finish: "photo", pageSize: "letter" },
   },
 };
 

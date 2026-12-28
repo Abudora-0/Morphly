@@ -116,6 +116,15 @@ export function FormatOptions({ format, options, onChange }: FormatOptionsProps)
             { value: "plain", label: "Plain" },
           ]}
         />
+        <OptionToggle<typeof o.finish>
+          label="Look"
+          value={o.finish}
+          onChange={(finish) => onChange("notes", { finish })}
+          options={[
+            { value: "clean", label: "Clean" },
+            { value: "photo", label: "Photo" },
+          ]}
+        />
         <OptionToggle<typeof o.pageSize>
           label="Page Size"
           value={o.pageSize}

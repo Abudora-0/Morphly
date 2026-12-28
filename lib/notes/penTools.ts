@@ -1,20 +1,30 @@
 import { INK_NAMES } from "@/lib/exportFormat";
 import { PEN_MARKS, type PenMark } from "@/lib/parser/notesMarks";
 
-export type PenTool = "bold" | PenMark;
+export type PenTool = "bold" | "italic" | PenMark;
 
 export type Edit = { from: number; to: number; insert: string };
 
-const TOOLS: readonly PenTool[] = ["bold", ...PEN_MARKS];
+const TOOLS: readonly PenTool[] = ["bold", "italic", ...PEN_MARKS];
 // Heading, list, quote and task markers stay outside the tags.
 const LINE = /^(\s*(?:(?:#{1,6}|[-*+]|\d+\.|>)\s+)?(?:\[[ xX]\]\s+)?)(.*?)(\s*)$/;
 
+// Underscores inside a word, as in snake_case, are not italics.
+const ITALIC_TAG = /(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/gu;
+const WORD_BEFORE = /[\p{L}\p{N}'’]*$/u;
+const WORD_AFTER = /^[\p{L}\p{N}'’]*/u;
+
 function tags(tool: PenTool): [string, string] {
+  // Underscores for italic, so it cannot be mistaken for half of a bold tag.
+  if (tool === "italic") return ["_", "_"];
   return tool === "bold" ? ["**", "**"] : [`{${tool}}`, `{/${tool}}`];
 }
 
 function strip(text: string, tools: readonly PenTool[]): string {
-  return tools.flatMap(tags).reduce((result, tag) => result.replaceAll(tag, ""), text);
+  return tools.reduce((result, tool) => {
+    if (tool === "italic") return result.replace(ITALIC_TAG, "");
+    return tags(tool).reduce((left, tag) => left.replaceAll(tag, ""), result);
+  }, text);
 }
 
 /**
@@ -63,4 +73,37 @@ export function applyPenTool(value: string, start: number, end: number, tool: Pe
     .join("\n");
 
   return { from: start, to: end, insert };
+}
+
+export type ShortcutResult = { edit: Edit | null; select: [number, number] };
+
+/**
+ * A keyboard shortcut. With a selection it works like the buttons. Without one
+ * it styles the word at the caret, or opens a pair of tags to type into, and a
+ * second press steps out of the pair.
+ */
+export function applyShortcut(value: string, start: number, end: number, tool: PenTool): ShortcutResult {
+  if (start === end) {
+    const [open, close] = tags(tool);
+    const before = value.slice(0, start);
+    const symmetric = open === close;
+    const isOpen = symmetric ? before.split(open).length % 2 === 0 : before.lastIndexOf(open) > before.lastIndexOf(close);
+
+    if (isOpen && value.startsWith(close, start)) {
+      if (!before.endsWith(open)) return { edit: null, select: [start + close.length, start + close.length] };
+      const from = start - open.length;
+      return { edit: { from, to: start + close.length, insert: "" }, select: [from, from] };
+    }
+
+    const from = start - WORD_BEFORE.exec(before)![0].length;
+    const to = start + WORD_AFTER.exec(value.slice(start))![0].length;
+    if (from === to) {
+      const caret = start + open.length;
+      return { edit: { from: start, to: start, insert: open + close }, select: [caret, caret] };
+    }
+    [start, end] = [from, to];
+  }
+
+  const edit = applyPenTool(value, start, end, tool);
+  return { edit, select: edit ? [edit.from, edit.from + edit.insert.length] : [start, end] };
 }
