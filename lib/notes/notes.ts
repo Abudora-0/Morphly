@@ -2,10 +2,10 @@
 // never downloads any of it.
 import type { NotesOptions } from "@/lib/exportFormat";
 import type { MorphlyDocument } from "@/lib/parser/schema";
-import { drawPage, fontString } from "./draw";
-import { HANDS } from "./hands";
+import { drawPage } from "./draw";
 import { layoutNotes, PAGE_SIZES, type Page } from "./layout";
 import { buildPdf, type PdfImage } from "./pdf";
+import { preparePen } from "./pens";
 import { photograph } from "./photo";
 
 export type Notes = {
@@ -16,19 +16,15 @@ export type Notes = {
 };
 
 export async function prepareNotes(doc: MorphlyDocument, options: NotesOptions): Promise<Notes> {
-  const { family, scale, joined } = HANDS[options.hand];
-  await loadFont(doc, family);
+  const pen = await preparePen(options.hand, Array.from(new Set(JSON.stringify(doc))).join(""));
 
   const paper = PAGE_SIZES[options.pageSize];
   const writing = options.textSize / 100;
   const size = { width: paper.width / writing, height: paper.height / writing };
 
   const context = document.createElement("canvas").getContext("2d")!;
-  const pages: Page[] = layoutNotes(doc, size, (text, style) => {
-    context.font = fontString(style, family, scale);
-    return context.measureText(text).width;
-  });
-  const settings = { size, ruling: options.ruling, paper: options.paper, ink: options.ink, family, scale, joined };
+  const pages: Page[] = layoutNotes(doc, size, (text, style) => pen.measure(context, text, style));
+  const settings = { size, ruling: options.ruling, paper: options.paper, ink: options.ink, pen };
   const flat = document.createElement("canvas");
 
   return {
@@ -62,13 +58,4 @@ export async function notesToPdf(doc: MorphlyDocument, options: NotesOptions): P
   }
 
   return new Blob([buildPdf(images, PAGE_SIZES[options.pageSize].points)], { type: "application/pdf" });
-}
-
-// Canvas does not wait for web fonts, so load the one in use first.
-async function loadFont(doc: MorphlyDocument, family: string) {
-  const characters = Array.from(new Set(JSON.stringify(doc))).join("");
-  await Promise.all([
-    document.fonts.load(`32px ${family}`, characters),
-    document.fonts.load(`700 32px ${family}`, characters),
-  ]);
 }

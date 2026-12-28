@@ -4,6 +4,7 @@ import {
   FINISHES,
   HAND_IDS,
   INK_NAMES,
+  OWN_HANDS,
   PAPERS,
   RULINGS,
   TEXT_SIZE,
@@ -69,7 +70,7 @@ export function readExportPreferences(storage: StorageLike | undefined = default
         titleSlide: pickBoolean(pptx.titleSlide, defaults.options.pptx.titleSlide),
       },
       notes: {
-        hand: pickFrom(notes.hand, HAND_IDS, defaults.options.notes.hand),
+        hand: pickFrom(notes.hand, [...HAND_IDS, ...OWN_HANDS], defaults.options.notes.hand),
         ruling: pickFrom(notes.ruling, RULINGS, defaults.options.notes.ruling),
         paper: pickFrom(notes.paper, PAPERS, defaults.options.notes.paper),
         ink: pickFrom(notes.ink, INK_NAMES, defaults.options.notes.ink),

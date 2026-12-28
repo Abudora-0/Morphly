@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { markdownToSchema } from "@/lib/parser/markdownToSchema";
 import type { ExportFormat, ExportOptions } from "@/lib/exportFormat";
+import { triggerDownload } from "@/lib/download";
 import { MAX_TEXT_LENGTH } from "@/lib/limits";
 import {
   DEFAULT_EXPORT_PREFERENCES,
@@ -105,7 +106,7 @@ export function Workspace({ smartFormatEnabled }: WorkspaceProps) {
     try {
       if (format === "notes") {
         const { notesToPdf } = await import("@/lib/notes/notes");
-        download(await notesToPdf(doc, options.notes), `${doc.title?.slice(0, 60) || "morphly-notes"}.pdf`);
+        triggerDownload(await notesToPdf(doc, options.notes), `${doc.title?.slice(0, 60) || "morphly-notes"}.pdf`);
       } else {
         const res = await fetch("/api/convert", {
           method: "POST",
@@ -123,7 +124,7 @@ export function Workspace({ smartFormatEnabled }: WorkspaceProps) {
         const filename = encoded
           ? decodeURIComponent(encoded)
           : (disposition.match(/filename="([^"]+)"/)?.[1] ?? `morphly-export.${format}`);
-        download(await res.blob(), filename);
+        triggerDownload(await res.blob(), filename);
       }
 
       // Briefly confirm on the button itself, so a download that the browser
@@ -183,15 +184,4 @@ export function Workspace({ smartFormatEnabled }: WorkspaceProps) {
       />
     </div>
   );
-}
-
-function download(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
 }

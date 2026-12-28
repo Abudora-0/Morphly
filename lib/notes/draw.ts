@@ -1,5 +1,6 @@
 import type { InkName, NotesOptions } from "@/lib/exportFormat";
-import { LINE, MARGIN, type Page, type PageSize, type TextStyle } from "./layout";
+import { LINE, MARGIN, type Page, type PageSize } from "./layout";
+import type { Pen } from "./pen";
 
 export const INKS: Record<InkName, string> = {
   blue: "#1f3a8a",
@@ -27,15 +28,8 @@ export type DrawOptions = {
   ruling: NotesOptions["ruling"];
   paper: NotesOptions["paper"];
   ink: InkName;
-  family: string;
-  /** Extra size for hands that run small. */
-  scale: number;
-  joined?: boolean;
+  pen: Pen;
 };
-
-export function fontString(style: TextStyle, family: string, scale: number): string {
-  return `${style.italic ? "italic " : ""}${style.bold ? "700 " : ""}${Math.round(style.size * scale)}px ${family}`;
-}
 
 export function drawPage(ctx: CanvasRenderingContext2D, page: Page, options: DrawOptions, seed: number) {
   const random = seededRandom(seed);
@@ -80,18 +74,15 @@ export function drawPage(ctx: CanvasRenderingContext2D, page: Page, options: Dra
         );
       }
 
-      ctx.fillStyle = ink;
-      ctx.font = fontString(segment, options.family, options.scale);
       let x = left;
       for (const word of segment.text.split(/(?<=\s)/)) {
         ctx.save();
         ctx.translate(x, baseline + slope * (x - left) + wobble(1.8));
         ctx.rotate(wobble(0.012));
         ctx.globalAlpha = 0.86 + random() * 0.14;
-        if (options.joined) ctx.fillText(word, 0, 0);
-        else writeLetters(ctx, word, wobble);
+        options.pen.write(ctx, word, segment, ink, random);
         ctx.restore();
-        x += ctx.measureText(word).width;
+        x += options.pen.measure(ctx, word, segment);
       }
 
       if (segment.strike || segment.underline) {
@@ -104,21 +95,6 @@ export function drawPage(ctx: CanvasRenderingContext2D, page: Page, options: Dra
         ctx.stroke();
       }
     }
-  }
-}
-
-// The same letter never comes out twice the same.
-function writeLetters(ctx: CanvasRenderingContext2D, word: string, wobble: (amount: number) => number) {
-  let before = "";
-  for (const letter of word) {
-    ctx.save();
-    ctx.translate(ctx.measureText(before).width, wobble(0.9));
-    ctx.rotate(wobble(0.035));
-    const size = 1 + wobble(0.045);
-    ctx.scale(size, size);
-    ctx.fillText(letter, 0, 0);
-    ctx.restore();
-    before += letter;
   }
 }
 

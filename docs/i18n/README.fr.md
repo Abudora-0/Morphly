@@ -12,6 +12,7 @@ Ceci est une traduction abrégée. Tous les détails sont dans le [README en ang
 
 - Des fichiers `.docx`, `.xlsx` et `.pptx` qui gardent les titres, les listes et les tableaux dans leur format natif.
 - Des notes manuscrites (texte en anglais uniquement) : dix-huit styles d'écriture, cinq couleurs d'encre, plusieurs papiers et tailles d'écriture, et un rendu façon photo prise au téléphone. Certains mots peuvent être mis en gras, en italique, en couleur, soulignés, surlignés ou agrandis, aussi avec Ctrl+B, Ctrl+I et Ctrl+U.
+- Votre propre écriture : imprimez une feuille, remplissez-la à la main et photographiez-la, puis Morphly écrit les notes avec vos lettres. Vous pouvez aussi importer une police. Rien ne quitte votre navigateur.
 - Les notes sont dessinées dans votre navigateur. Chaque page du PDF est une image : le texte ne peut donc être ni sélectionné ni recherché.
 - Chaque format a ses propres réglages.
 

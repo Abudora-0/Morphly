@@ -12,6 +12,7 @@ Esta es una traducción resumida. El detalle completo está en el [README en ing
 
 - Archivos `.docx`, `.xlsx` y `.pptx` que conservan títulos, listas y tablas con su formato nativo.
 - Apuntes manuscritos (solo texto en inglés): dieciocho estilos de letra, cinco colores de tinta, varios tipos de papel, tamaño de letra y un aspecto de foto de móvil. Puedes poner palabras sueltas en negrita, cursiva, color, subrayadas, resaltadas o más grandes, también con Ctrl+B, Ctrl+I y Ctrl+U.
+- Tu propia letra: imprime una hoja, rellénala a mano y haz una foto, y Morphly escribirá los apuntes con tus letras. También puedes subir una fuente. Ambas cosas se quedan en tu navegador.
 - Los apuntes se dibujan en tu navegador. Cada página del PDF es una imagen, así que el texto no se puede seleccionar ni buscar.
 - Cada formato tiene sus propias opciones.
 

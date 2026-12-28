@@ -52,6 +52,14 @@ To style particular words, select them in the text box and press a button above 
 
 Word, Excel and PowerPoint exports ignore these tags. Words inside tables keep the page's ink.
 
+### Your own handwriting
+
+Choose **+ My handwriting**, download the sheet and print it. Write each letter, number and mark in its box, photograph the page with all four black squares showing, and tap the squares on the photo. Morphly cuts out your letters and writes the notes with them. Filling two or three pages gives each letter more than one version.
+
+Letters do not join as they would in cursive, and a dim or blurry photo gives rough edges. Characters that are not on the sheet are written with a built-in hand.
+
+You can also upload a `.ttf`, `.otf`, `.woff` or `.woff2` font of up to 5 MB. Both are kept in your browser's storage and are never sent to the server.
+
 The pages are drawn on a canvas with slightly uneven letters and lines, so the result looks written rather than typed. It is still a font, not a copy of anyone's handwriting. Each page is stored as an image, which means the text in the PDF can't be selected or searched.
 
 The fonts come from Google Fonts. They are downloaded when the app is built and served by the app itself.

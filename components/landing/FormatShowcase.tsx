@@ -25,7 +25,7 @@ const FORMATS = [
     fileType: "pdf",
     label: "Handwritten notes",
     accent: "var(--notes)",
-    points: ["Eighteen handwriting styles", "Ruled, grid, dotted or plain paper", "Bold, ink and highlight any word"],
+    points: ["18 styles, or your own handwriting", "Ruled, grid, dotted or plain paper", "Bold, ink and highlight any word"],
   },
 ] as const;
 

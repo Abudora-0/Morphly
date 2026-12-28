@@ -1,7 +1,8 @@
 "use client";
 
-import { useDeferredValue, useEffect, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { NotesOptions } from "@/lib/exportFormat";
+import { onSavedChange, savedVersion } from "@/lib/handwriting/store";
 import { prepareNotes, type Notes } from "@/lib/notes/notes";
 import type { MorphlyDocument } from "@/lib/parser/schema";
 
@@ -13,6 +14,8 @@ export default function NotesPreview({ doc, options }: { doc: MorphlyDocument; o
   const [notes, setNotes] = useState<Notes | null>(null);
   const [failed, setFailed] = useState(false);
   const latestDoc = useDeferredValue(doc);
+  // Redraws when the user's own handwriting or font changes.
+  const saved = useSyncExternalStore(onSavedChange, savedVersion);
 
   useEffect(() => {
     let cancelled = false;
@@ -27,7 +30,7 @@ export default function NotesPreview({ doc, options }: { doc: MorphlyDocument; o
     return () => {
       cancelled = true;
     };
-  }, [latestDoc, options]);
+  }, [latestDoc, options, saved]);
 
   if (failed) return <p className="px-4 py-4 text-sm text-ink-soft">The preview could not be drawn.</p>;
   if (!notes) return <p className="px-4 py-4 font-mono text-xs text-ink-soft">Picking up the pen…</p>;

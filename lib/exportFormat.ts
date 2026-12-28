@@ -36,6 +36,8 @@ export const HAND_IDS = [
   "dancing",
   "apple",
 ] as const;
+/** The user's own sheet of letters, and their own font file. */
+export const OWN_HANDS = ["mine", "upload"] as const;
 export const RULINGS = ["ruled", "grid", "dotted", "plain"] as const;
 export const PAPERS = ["white", "cream", "yellow"] as const;
 export const INK_NAMES = ["blue", "black", "red", "green", "purple"] as const;
@@ -43,7 +45,8 @@ export const INK_NAMES = ["blue", "black", "red", "green", "purple"] as const;
 export const FINISHES = ["clean", "photo"] as const;
 export const TEXT_SIZE = { min: 70, max: 150, step: 10 };
 
-export type HandId = (typeof HAND_IDS)[number];
+export type BuiltInHand = (typeof HAND_IDS)[number];
+export type HandId = BuiltInHand | (typeof OWN_HANDS)[number];
 export type InkName = (typeof INK_NAMES)[number];
 
 // Handwritten pages, drawn and saved in the browser.

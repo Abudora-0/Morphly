@@ -20,7 +20,7 @@ import {
   Waiting_for_the_Sunrise,
   Zeyada,
 } from "next/font/google";
-import type { HandId } from "@/lib/exportFormat";
+import type { BuiltInHand } from "@/lib/exportFormat";
 
 const nothing = Nothing_You_Could_Do({ weight: "400", subsets: ["latin"], preload: false });
 const reenie = Reenie_Beanie({ weight: "400", subsets: ["latin"], preload: false });
@@ -53,7 +53,7 @@ type Hand = {
   joined?: boolean;
 };
 
-export const HANDS: Record<HandId, Hand> = {
+export const HANDS: Record<BuiltInHand, Hand> = {
   nothing: { label: "Daily", family: family(nothing), scale: 1.14 },
   reenie: { label: "Scribble", family: family(reenie), scale: 1.3 },
   zeyada: { label: "Loose", family: family(zeyada), scale: 1.25, joined: true },
