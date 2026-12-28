@@ -31,4 +31,4 @@ Smart Format est facultatif. Il remet en ordre un texte brouillon avec un modèl
 
 ## Licence
 
-[MIT](../../LICENSE)
+© 2026 Muhammad Abdullah. Tous droits réservés. Vous pouvez lire le code et l'exécuter pour votre usage personnel. Le publier ou le vendre demande une autorisation écrite. Voir [LICENSE](../../LICENSE).

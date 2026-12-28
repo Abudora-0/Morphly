@@ -35,7 +35,7 @@ export function FinalCta() {
 
       <div className="mx-auto mt-16 max-w-6xl border-t border-line pt-6">
         <p className="font-mono text-[11px] uppercase tracking-wider text-ink-soft">
-          Morphly · v{version} · MIT Licensed
+          Morphly · v{version} · All rights reserved
         </p>
       </div>
     </section>

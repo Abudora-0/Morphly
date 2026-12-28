@@ -4,7 +4,7 @@
 
 <br />
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-141414?style=flat-square)](LICENSE)
+[![License: all rights reserved](https://img.shields.io/badge/license-All_rights_reserved-141414?style=flat-square)](LICENSE)
 [![Next.js](https://img.shields.io/badge/Next.js-16-141414?style=flat-square&logo=next.js&logoColor=white)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-2B579A?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-141414?style=flat-square&logo=tailwindcss&logoColor=38BDF8)](https://tailwindcss.com)
@@ -140,4 +140,4 @@ Next.js (App Router) + TypeScript + Tailwind CSS, [`docx`](https://www.npmjs.com
 
 ## License
 
-[MIT](LICENSE)
+© 2026 Muhammad Abdullah. All rights reserved. You may read the code and run it for your own use. Publishing or selling it needs written permission. See [LICENSE](LICENSE).
