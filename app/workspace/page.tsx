@@ -9,7 +9,7 @@ export default function WorkspacePage() {
   const smartFormatEnabled = isSmartFormatEnabled();
 
   return (
-    <div className="flex h-dvh flex-col">
+    <div className="flex min-h-dvh flex-col lg:h-dvh">
       <header className="flex items-center justify-between border-b border-line px-5 py-3">
         <div className="flex items-baseline gap-3">
           <h1 className="leading-none">
@@ -28,7 +28,7 @@ export default function WorkspacePage() {
           No account required
         </p>
       </header>
-      <main className="flex min-h-0 flex-1 flex-col p-4">
+      <main className="flex flex-1 flex-col p-4 lg:min-h-0">
         <Workspace smartFormatEnabled={smartFormatEnabled} />
       </main>
     </div>

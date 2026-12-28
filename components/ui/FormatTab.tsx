@@ -26,11 +26,11 @@ export function FormatTab({ label, extension, accent, active, disabled, onSelect
         className="accent-bar block h-[3px] w-full"
         style={{ background: accent }}
       />
-      <span className="block px-3 py-2.5">
+      <span className="block px-2 py-2.5">
         <span className="block font-mono text-[11px] uppercase tracking-wider opacity-60">
           .{extension}
         </span>
-        <span className="block text-sm font-medium">{label}</span>
+        <span className="block text-[13px] font-medium">{label}</span>
       </span>
       {disabled && (
         <span className="absolute right-2 top-3 font-mono text-[9px] uppercase tracking-wider">

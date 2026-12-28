@@ -11,6 +11,7 @@ const FORMATS: { id: ExportFormat; label: string; extension: string; accent: str
   { id: "docx", label: "Word", extension: "docx", accent: "var(--word)" },
   { id: "xlsx", label: "Excel", extension: "xlsx", accent: "var(--excel)" },
   { id: "pptx", label: "PowerPoint", extension: "pptx", accent: "var(--ppt)" },
+  { id: "notes", label: "Notes", extension: "pdf", accent: "var(--notes)" },
 ];
 
 type ConfigPanelProps = {
@@ -40,10 +41,12 @@ export function ConfigPanel({
   onDismissError,
   onExport,
 }: ConfigPanelProps) {
-  const activeAccent = FORMATS.find((f) => f.id === format)?.accent ?? "var(--word)";
+  const active = FORMATS.find((f) => f.id === format) ?? FORMATS[0];
+  // Handwritten pages get their own column, so the outline is not needed then.
+  const showOutline = format !== "notes" || isEmpty;
 
   return (
-    <div className="flex min-h-0 w-full flex-col lg:w-[360px]">
+    <div className="flex w-full flex-col lg:min-h-0 lg:w-[360px] lg:overflow-y-auto">
       <div className="border-b border-line px-4 py-2.5">
         <h2 className="font-mono text-[11px] uppercase tracking-wider text-ink-soft">02 / Output Format</h2>
       </div>
@@ -74,18 +77,21 @@ export function ConfigPanel({
         <FormatOptions format={format} options={options} onChange={onOptionsChange} />
       </div>
 
-      <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
-        <h2 className="font-mono text-[11px] uppercase tracking-wider text-ink-soft">04 / Structure Preview</h2>
-        {!isEmpty && (
-          <span className="font-mono text-[11px] tabular-nums text-ink-soft">
-            {doc.blocks.length} {doc.blocks.length === 1 ? "block" : "blocks"}
-          </span>
-        )}
-      </div>
+      {showOutline && (
+        <>
+          <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
+            <h2 className="font-mono text-[11px] uppercase tracking-wider text-ink-soft">04 / Structure Preview</h2>
+            {!isEmpty && (
+              <span className="font-mono text-[11px] tabular-nums text-ink-soft">
+                {doc.blocks.length} {doc.blocks.length === 1 ? "block" : "blocks"}
+              </span>
+            )}
+          </div>
+          <OutlinePreview doc={doc} isEmpty={isEmpty} />
+        </>
+      )}
 
-      <OutlinePreview doc={doc} isEmpty={isEmpty} />
-
-      <div className="border-t border-line p-4">
+      <div className="mt-auto border-t border-line p-4">
         {error && (
           <div
             data-reveal
@@ -107,7 +113,7 @@ export function ConfigPanel({
           onClick={onExport}
           disabled={isEmpty || isConverting}
           className="group flex w-full items-center justify-center gap-2.5 border py-3 text-sm font-medium uppercase tracking-wider text-paper transition duration-150 hover:brightness-95 active:scale-[0.99] active:brightness-90 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:brightness-100 disabled:active:scale-100"
-          style={{ background: activeAccent, borderColor: activeAccent }}
+          style={{ background: active.accent, borderColor: active.accent }}
         >
           {isConverting ? (
             <span className="animate-pulse">Converting…</span>
@@ -118,7 +124,7 @@ export function ConfigPanel({
             </>
           ) : (
             <>
-              Export .{format}
+              Export .{active.extension}
               <Arrow direction="down" className="h-4 w-4" />
             </>
           )}

@@ -23,6 +23,7 @@ const FULL = {
     docx: { pageSize: "a4", titlePage: true },
     xlsx: { includeOverview: false, freezeHeader: false },
     pptx: { slideSize: "4:3", titleSlide: false },
+    notes: { hand: "apple", ruling: "dotted", paper: "yellow", ink: "red", textSize: 130, pageSize: "letter" },
   },
 };
 
@@ -78,7 +79,7 @@ describe("readExportPreferences", () => {
     it("always returns a fully populated shape, whatever was stored", () => {
       const result = readExportPreferences(stored({ options: { xlsx: {} } }));
 
-      expect(Object.keys(result.options).sort()).toEqual(["docx", "pptx", "xlsx"]);
+      expect(Object.keys(result.options).sort()).toEqual(["docx", "notes", "pptx", "xlsx"]);
       expect(result.options.xlsx).toEqual(DEFAULT_EXPORT_PREFERENCES.options.xlsx);
     });
   });

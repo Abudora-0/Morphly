@@ -20,6 +20,13 @@ const FORMATS = [
     accent: "var(--ppt)",
     points: ["Slide size: 16:9 or 4:3", "Title slide toggle", "Headings become real slide breaks"],
   },
+  {
+    ext: "notes",
+    fileType: "pdf",
+    label: "Handwritten notes",
+    accent: "var(--notes)",
+    points: ["Ten handwriting styles", "Ruled, grid, dotted or plain paper", "Bold, ink and highlight any word"],
+  },
 ] as const;
 
 export function FormatShowcase() {
@@ -27,7 +34,7 @@ export function FormatShowcase() {
     <section className="border-b border-line px-5 py-16 sm:py-24">
       <div className="mx-auto max-w-6xl">
         <Reveal>
-          <h2 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Three real formats</h2>
+          <h2 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Four ways out</h2>
           <div className="rule-draw mt-4 h-px w-24 bg-ink" style={{ animationDelay: "200ms" }} />
           <p className="mt-5 max-w-xl text-[14px] leading-relaxed text-ink-soft">
             Each export is configurable rather than one-size-fits-all, using the same options
@@ -35,7 +42,7 @@ export function FormatShowcase() {
           </p>
         </Reveal>
 
-        <div className="mt-10 grid gap-6 sm:grid-cols-3">
+        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {FORMATS.map((format, i) => (
             <Reveal key={format.ext} delayMs={i * 100} className="h-full">
               <div className="card-lift group flex h-full flex-col border border-line bg-paper">
@@ -51,7 +58,7 @@ export function FormatShowcase() {
                     className="font-mono text-[11px] uppercase tracking-wider transition-colors duration-200"
                     style={{ color: format.accent }}
                   >
-                    .{format.ext}
+                    .{"fileType" in format ? format.fileType : format.ext}
                   </p>
                   <p className="mt-0.5 text-lg font-medium text-ink">{format.label}</p>
                   <ul className="mt-4 space-y-2">

@@ -20,7 +20,7 @@ const spaceGrotesk = Space_Grotesk({
 const SITE_URL = "https://morphlyy.vercel.app";
 const TITLE = "Morphly: Paste AI output, export Office files";
 const DESCRIPTION =
-  "Convert raw AI-generated text into fully formatted .docx, .xlsx, and .pptx files.";
+  "Convert raw AI-generated text into formatted .docx, .xlsx and .pptx files, or handwritten notes.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

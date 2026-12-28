@@ -3,12 +3,21 @@
 // is written once against this shape; adding a new export format only
 // means writing a new renderer for it.
 
-export type InlineMark = "bold" | "italic" | "code" | "strike";
+import type { PenMark } from "./notesMarks";
+
+export type InlineMark = "bold" | "italic" | "code" | "strike" | PenMark;
 
 export type InlineSpan = {
   text: string;
   marks: InlineMark[];
   href?: string;
+};
+
+export type ListItem = {
+  spans: InlineSpan[];
+  level: number;
+  // The number an ordered item shows. Unset for bullets.
+  number?: number;
 };
 
 export type ResolvedImage = {
@@ -21,7 +30,7 @@ export type ResolvedImage = {
 export type Block =
   | { type: "paragraph"; spans: InlineSpan[] }
   | { type: "heading"; level: 1 | 2 | 3 | 4; spans: InlineSpan[] }
-  | { type: "list"; ordered: boolean; items: InlineSpan[][] }
+  | { type: "list"; ordered: boolean; items: ListItem[] }
   | { type: "table"; headers: string[]; rows: string[][] }
   | { type: "quote"; spans: InlineSpan[] }
   | { type: "code"; text: string; language?: string }

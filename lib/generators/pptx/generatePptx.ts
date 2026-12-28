@@ -1,5 +1,6 @@
+import JSZip from "jszip";
 import PptxGenJS from "pptxgenjs";
-import type { Block, MorphlyDocument } from "@/lib/parser/schema";
+import type { Block, InlineSpan, MorphlyDocument } from "@/lib/parser/schema";
 import { plainText } from "@/lib/parser/schema";
 import type { PptxOptions } from "@/lib/exportFormat";
 import { DEFAULT_EXPORT_OPTIONS } from "@/lib/exportFormat";
@@ -53,7 +54,7 @@ export async function generatePptx(
   for (const block of doc.blocks) {
     if (block.type === "heading" && block.level <= 2) {
       lastHeading = plainText(block.spans);
-      builder.startContentSlide();
+      builder.startContentSlide(lastHeading);
       continue;
     }
 
@@ -77,9 +78,26 @@ export async function generatePptx(
     builder.addBlock(block, lastHeading);
   }
 
+  builder.flushHeading();
+
   const result = await pptx.write({ outputType: "nodebuffer" });
-  return result as Buffer;
+  return removeRepeatedProperties(result as Buffer);
 }
+
+// pptxgenjs repeats the paragraph properties before every styled run, which the
+// file format forbids and PowerPoint may refuse to open.
+async function removeRepeatedProperties(file: Buffer): Promise<Buffer> {
+  const zip = await JSZip.loadAsync(file);
+  for (const name of Object.keys(zip.files)) {
+    if (!/^ppt\/slides\/slide\d+\.xml$/.test(name)) continue;
+    const xml = await zip.file(name)!.async("string");
+    zip.file(name, xml.replace(/<\/a:r><a:pPr\b[^>]*?(?:\/>|>.*?<\/a:pPr>)/g, "</a:r>"));
+  }
+  return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+}
+
+// `first` carries paragraph settings such as the bullet.
+type Paragraph = { spans: InlineSpan[]; first?: PptxGenJS.TextPropsOptions };
 
 class SlideBuilder {
   private pptx: PptxGenJS;
@@ -87,6 +105,7 @@ class SlideBuilder {
   private slide: PptxGenJS.Slide | null = null;
   private y: number;
   private pendingBreak = false;
+  private pendingHeading = "";
 
   constructor(pptx: PptxGenJS, contentBottom: number) {
     this.pptx = pptx;
@@ -110,36 +129,26 @@ class SlideBuilder {
   }
 
   /**
-   * A new heading always starts a fresh slide, but the slide itself is
-   * created lazily by ensureRoom(): if the heading turns out to have no
-   * directly-flowed content (e.g. it's immediately followed by a table,
-   * which gets its own dedicated slide), no empty title-only slide is left behind.
+   * A new heading always starts a fresh slide, created lazily: a heading that
+   * leads straight into a table or image becomes that slide's title instead.
    */
-  startContentSlide() {
+  startContentSlide(heading: string) {
+    this.flushHeading();
+    this.pendingHeading = heading;
     this.slide = null;
     this.pendingBreak = false;
     this.y = CONTENT_Y;
   }
 
+  /** A heading nothing followed still gets its slide. */
+  flushHeading() {
+    if (this.pendingHeading) this.addSlide(this.pendingHeading);
+    this.pendingHeading = "";
+  }
+
   addTableSlide(title: string, headers: string[], rows: string[][]) {
-    const slide = this.pptx.addSlide();
-    slide.addText(title, {
-      x: MARGIN_X,
-      y: TITLE_Y,
-      w: CONTENT_W,
-      h: TITLE_H,
-      fontSize: 26,
-      bold: true,
-      color: INK,
-    });
-    slide.addShape(this.pptx.ShapeType.rect, {
-      x: MARGIN_X,
-      y: RULE_Y,
-      w: CONTENT_W,
-      h: 0.03,
-      fill: { color: ACCENT },
-      line: { color: ACCENT },
-    });
+    this.pendingHeading = "";
+    const slide = this.addSlide(title);
 
     const headerRow: PptxGenJS.TableRow = headers.map((text) => ({
       text,
@@ -165,24 +174,8 @@ class SlideBuilder {
   }
 
   addImageSlide(title: string, block: Extract<Block, { type: "image" }>) {
-    const slide = this.pptx.addSlide();
-    slide.addText(title, {
-      x: MARGIN_X,
-      y: TITLE_Y,
-      w: CONTENT_W,
-      h: TITLE_H,
-      fontSize: 26,
-      bold: true,
-      color: INK,
-    });
-    slide.addShape(this.pptx.ShapeType.rect, {
-      x: MARGIN_X,
-      y: RULE_Y,
-      w: CONTENT_W,
-      h: 0.03,
-      fill: { color: ACCENT },
-      line: { color: ACCENT },
-    });
+    this.pendingHeading = "";
+    const slide = this.addSlide(title);
 
     const availW = CONTENT_W;
     const availH = this.contentBottom - CONTENT_Y;
@@ -232,122 +225,109 @@ class SlideBuilder {
   }
 
   addBlock(block: Block, headingContext: string) {
-    if (block.type === "heading") {
-      // level 3/4: rendered inline as a sub-heading rather than a new slide
-      this.ensureRoom(0.4, headingContext);
-      this.slide!.addText(plainText(block.spans), {
-        x: MARGIN_X,
-        y: this.y,
-        w: CONTENT_W,
-        h: 0.35,
-        fontSize: 16,
-        bold: true,
-        color: INK,
-      });
-      this.y += 0.4 + GAP;
-      return;
-    }
+    this.pendingHeading = "";
 
-    if (block.type === "paragraph") {
-      const text = plainText(block.spans);
-      const height = estimateTextHeight(text, 14);
-      this.ensureRoom(height, headingContext);
-      this.slide!.addText(text, {
-        x: MARGIN_X,
-        y: this.y,
-        w: CONTENT_W,
-        h: height,
-        fontSize: 14,
-        color: INK,
-        valign: "top",
-      });
-      this.y += height + GAP;
-      return;
-    }
-
-    if (block.type === "list") {
-      // Rendered item-by-item (rather than as one atomic text box) so a long
-      // list flows across "(cont.)" slides instead of overflowing a single one.
-      const ITEM_H = 0.3;
-      let index = 0;
-      while (index < block.items.length) {
-        this.ensureRoom(ITEM_H, headingContext);
-        const roomLeft = Math.max(ITEM_H, this.contentBottom - this.y);
-        const chunkSize = Math.max(1, Math.min(block.items.length - index, Math.floor(roomLeft / ITEM_H)));
-        const chunk = block.items.slice(index, index + chunkSize);
-
-        const texts: PptxGenJS.TextProps[] = chunk.map((item, i) => ({
-          text: plainText(item),
-          options: {
-            bullet: block.ordered ? { type: "number", numberStartAt: index + i + 1 } : true,
-            breakLine: i < chunk.length - 1,
-          },
-        }));
-        const chunkHeight = ITEM_H * chunk.length;
-
-        this.slide!.addText(texts, {
+    switch (block.type) {
+      case "heading":
+        // level 3/4: rendered inline as a sub-heading rather than a new slide
+        this.ensureRoom(0.4, headingContext);
+        this.slide!.addText(plainText(block.spans), {
           x: MARGIN_X,
           y: this.y,
           w: CONTENT_W,
-          h: chunkHeight,
-          fontSize: 14,
+          h: 0.35,
+          fontSize: 16,
+          bold: true,
           color: INK,
-          valign: "top",
         });
-        this.y += chunkHeight + GAP;
-        index += chunkSize;
-      }
-      return;
-    }
+        this.y += 0.4 + GAP;
+        return;
 
-    if (block.type === "quote") {
-      const text = plainText(block.spans);
-      const height = estimateTextHeight(text, 14);
-      this.ensureRoom(height, headingContext);
-      this.slide!.addText(text, {
-        x: MARGIN_X + 0.2,
-        y: this.y,
-        w: CONTENT_W - 0.2,
-        h: height,
-        fontSize: 14,
-        italic: true,
-        color: INK_SOFT,
-        valign: "top",
-      });
-      this.y += height + GAP;
-      return;
-    }
+      case "paragraph":
+        this.flow([{ spans: block.spans }], { fontSize: 14 }, headingContext);
+        return;
 
-    if (block.type === "code") {
-      const lines = block.text.split("\n");
-      const height = Math.max(0.3, 0.22 * lines.length);
-      this.ensureRoom(height, headingContext);
-      this.slide!.addText(block.text, {
-        x: MARGIN_X,
-        y: this.y,
-        w: CONTENT_W,
-        h: height,
-        fontSize: 11,
-        fontFace: "Consolas",
-        color: INK,
-        fill: { color: CODE_FILL },
-        valign: "top",
-      });
-      this.y += height + GAP;
+      case "quote":
+        this.flow([{ spans: block.spans }], { fontSize: 14, italic: true, color: INK_SOFT }, headingContext, 0.2);
+        return;
+
+      case "list":
+        this.flow(
+          block.items.map((item) => ({
+            spans: item.spans,
+            first: {
+              bullet: item.number === undefined ? true : { type: "number" as const, numberStartAt: item.number },
+              indentLevel: item.level || undefined,
+            },
+          })),
+          { fontSize: 14 },
+          headingContext,
+        );
+        return;
+
+      case "code":
+        this.flow(
+          block.text.split("\n").map((text) => ({ spans: [{ text, marks: [] }] })),
+          { fontSize: 11, fontFace: "Consolas", fill: { color: CODE_FILL } },
+          headingContext,
+        );
     }
   }
 
-  private renderTitleBar(title: string) {
-    this.slide!.addText(title, {
+  /** Fills slides paragraph by paragraph, so long content continues instead of running off the page. */
+  private flow(
+    paragraphs: Paragraph[],
+    style: PptxGenJS.TextPropsOptions & { fontSize: number },
+    headingContext: string,
+    inset = 0,
+  ) {
+    const width = CONTENT_W - inset;
+    const rowHeight = (style.fontSize / 72) * 1.7;
+    const charsPerRow = Math.floor((width * 72) / (style.fontSize * 0.53));
+    const rowsPerSlide = Math.floor((this.contentBottom - CONTENT_Y) / rowHeight);
+    const rows = (p: Paragraph) => Math.max(1, Math.ceil(plainText(p.spans).length / charsPerRow));
+    const pieces = paragraphs.flatMap((p) => splitParagraph(p, charsPerRow * rowsPerSlide));
+
+    let index = 0;
+    while (index < pieces.length) {
+      let used = rows(pieces[index]);
+      this.ensureRoom(used * rowHeight, headingContext);
+
+      let end = index + 1;
+      while (end < pieces.length && this.y + (used + rows(pieces[end])) * rowHeight <= this.contentBottom) {
+        used += rows(pieces[end]);
+        end += 1;
+      }
+
+      const height = Math.max(0.3, used * rowHeight);
+      this.slide!.addText(toRuns(pieces.slice(index, end)), {
+        ...style,
+        x: MARGIN_X + inset,
+        y: this.y,
+        w: width,
+        h: height,
+        color: style.color ?? INK,
+        valign: "top",
+      });
+      this.y += height + GAP;
+      index = end;
+    }
+  }
+
+  private addSlide(title: string) {
+    const slide = this.pptx.addSlide();
+    if (!title) return slide;
+
+    slide.addText(title, {
       x: MARGIN_X,
       y: TITLE_Y,
       w: CONTENT_W,
       h: TITLE_H,
-      fontSize: 26,
+      fontSize: title.length > 55 ? 20 : 26,
       bold: true,
       color: INK,
     });
-    this.slide!.addShape(this.pptx.ShapeType.rect, {
+    slide.addShape(this.pptx.ShapeType.rect, {
       x: MARGIN_X,
       y: RULE_Y,
       w: CONTENT_W,
@@ -355,6 +335,7 @@ class SlideBuilder {
       fill: { color: ACCENT },
       line: { color: ACCENT },
     });
+    return slide;
   }
 
   private ensureRoom(height: number, headingContext: string) {
@@ -364,16 +345,63 @@ class SlideBuilder {
 
     const title = isOverflow && headingContext ? `${headingContext} (cont.)` : headingContext;
 
-    this.slide = this.pptx.addSlide();
+    this.slide = this.addSlide(title);
     this.pendingBreak = false;
     this.y = CONTENT_Y;
-
-    if (title) this.renderTitleBar(title);
   }
 }
 
-function estimateTextHeight(text: string, fontSize: number): number {
-  const charsPerLine = 95;
-  const lines = Math.max(1, Math.ceil(text.length / charsPerLine));
-  return Math.max(0.3, lines * (fontSize / 72) * 1.7);
+// One paragraph per line, with anything longer than a slide broken at spaces.
+function splitParagraph({ spans, first }: Paragraph, maxLength: number): Paragraph[] {
+  const lines: InlineSpan[][] = [[]];
+  let length = 0;
+
+  for (const span of spans) {
+    span.text.split("\n").forEach((part, i) => {
+      if (i > 0) {
+        lines.push([]);
+        length = 0;
+      }
+      for (const word of part.split(/(?<=[\s。、，])/)) {
+        if (length > 0 && length + word.length > maxLength) {
+          lines.push([]);
+          length = 0;
+        }
+        lines[lines.length - 1].push({ ...span, text: word });
+        length += word.length;
+      }
+    });
+  }
+
+  return lines.map((line, i) => ({ spans: mergeSpans(line), first: i === 0 ? first : undefined }));
+}
+
+function mergeSpans(spans: InlineSpan[]): InlineSpan[] {
+  const merged: InlineSpan[] = [];
+  for (const span of spans) {
+    const last = merged[merged.length - 1];
+    if (last && last.marks === span.marks && last.href === span.href) last.text += span.text;
+    else merged.push({ ...span });
+  }
+  return merged;
+}
+
+function toRuns(paragraphs: Paragraph[]): PptxGenJS.TextProps[] {
+  return paragraphs.flatMap(({ spans, first }, i) => {
+    // A blank line still needs a run, or it disappears.
+    const runs = spans.some((span) => span.text) ? spans.filter((span) => span.text) : [{ text: " ", marks: [] }];
+    return runs.map((span: InlineSpan, j) => ({
+      text: span.text,
+      options: {
+        // Paragraph settings belong to the first run only, or PowerPoint rejects the file.
+        ...(j === 0 ? first : undefined),
+        bold: span.marks.includes("bold") || undefined,
+        italic: span.marks.includes("italic") || undefined,
+        strike: span.marks.includes("strike") ? ("sngStrike" as const) : undefined,
+        fontFace: span.marks.includes("code") ? "Consolas" : undefined,
+        hyperlink: span.href && /^(https?:|mailto:)/i.test(span.href) ? { url: span.href } : undefined,
+        breakLine: j === runs.length - 1 && i < paragraphs.length - 1,
+      },
+    }));
+  });
 }

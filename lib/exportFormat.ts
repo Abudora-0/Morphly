@@ -1,4 +1,4 @@
-export const EXPORT_FORMATS = ["docx", "xlsx", "pptx"] as const;
+export const EXPORT_FORMATS = ["docx", "xlsx", "pptx", "notes"] as const;
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 
 export type DocxOptions = {
@@ -16,10 +16,42 @@ export type PptxOptions = {
   titleSlide: boolean;
 };
 
+export const HAND_IDS = [
+  "kalam",
+  "caveat",
+  "patrick",
+  "indie",
+  "shadows",
+  "handlee",
+  "architect",
+  "gochi",
+  "dancing",
+  "apple",
+] as const;
+export const RULINGS = ["ruled", "grid", "dotted", "plain"] as const;
+export const PAPERS = ["white", "cream", "yellow"] as const;
+export const INK_NAMES = ["blue", "black", "red", "green", "purple"] as const;
+export const TEXT_SIZE = { min: 70, max: 150, step: 10 };
+
+export type HandId = (typeof HAND_IDS)[number];
+export type InkName = (typeof INK_NAMES)[number];
+
+// Handwritten pages, drawn and saved in the browser.
+export type NotesOptions = {
+  hand: HandId;
+  ruling: (typeof RULINGS)[number];
+  paper: (typeof PAPERS)[number];
+  ink: InkName;
+  /** Percent of the normal writing size. */
+  textSize: number;
+  pageSize: "letter" | "a4";
+};
+
 export type ExportOptions = {
   docx: DocxOptions;
   xlsx: XlsxOptions;
   pptx: PptxOptions;
+  notes: NotesOptions;
 };
 
 // Every default below preserves the generators' pre-existing behavior
@@ -28,4 +60,5 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
   docx: { pageSize: "letter", titlePage: false },
   xlsx: { includeOverview: true, freezeHeader: true },
   pptx: { slideSize: "16:9", titleSlide: true },
+  notes: { hand: "kalam", ruling: "ruled", paper: "cream", ink: "blue", textSize: 100, pageSize: "a4" },
 };

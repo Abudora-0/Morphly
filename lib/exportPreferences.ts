@@ -1,6 +1,11 @@
 import {
   DEFAULT_EXPORT_OPTIONS,
   EXPORT_FORMATS,
+  HAND_IDS,
+  INK_NAMES,
+  PAPERS,
+  RULINGS,
+  TEXT_SIZE,
   type ExportFormat,
   type ExportOptions,
 } from "@/lib/exportFormat";
@@ -44,6 +49,7 @@ export function readExportPreferences(storage: StorageLike | undefined = default
   const docx = asRecord(options.docx);
   const xlsx = asRecord(options.xlsx);
   const pptx = asRecord(options.pptx);
+  const notes = asRecord(options.notes);
 
   const defaults = DEFAULT_EXPORT_PREFERENCES;
   return {
@@ -60,6 +66,14 @@ export function readExportPreferences(storage: StorageLike | undefined = default
       pptx: {
         slideSize: pickFrom(pptx.slideSize, ["16:9", "4:3"] as const, defaults.options.pptx.slideSize),
         titleSlide: pickBoolean(pptx.titleSlide, defaults.options.pptx.titleSlide),
+      },
+      notes: {
+        hand: pickFrom(notes.hand, HAND_IDS, defaults.options.notes.hand),
+        ruling: pickFrom(notes.ruling, RULINGS, defaults.options.notes.ruling),
+        paper: pickFrom(notes.paper, PAPERS, defaults.options.notes.paper),
+        ink: pickFrom(notes.ink, INK_NAMES, defaults.options.notes.ink),
+        textSize: pickSize(notes.textSize, defaults.options.notes.textSize),
+        pageSize: pickFrom(notes.pageSize, ["letter", "a4"] as const, defaults.options.notes.pageSize),
       },
     },
   };
@@ -106,6 +120,11 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 function pickFrom<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
   return typeof value === "string" && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
+}
+
+function pickSize(value: unknown, fallback: number): number {
+  const { min, max } = TEXT_SIZE;
+  return typeof value === "number" && value >= min && value <= max ? value : fallback;
 }
 
 function pickBoolean(value: unknown, fallback: boolean): boolean {

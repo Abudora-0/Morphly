@@ -62,4 +62,17 @@ Topic: A 2025 sales summary. Give one table per region for North America, Europe
 
 Topic: A kickoff deck for a company website redesign, with one slide each for goals, scope, timeline, the team, risks, and next steps.`,
   },
+  notes: {
+    summary: "Short points and small tables read best in handwriting.",
+    prompt: `Write this as study notes in Markdown.
+
+- Begin with a single "# Title" line, with nothing above it.
+- Use "## " for each topic, then short bullets with "- " rather than long paragraphs.
+- Mark the terms worth remembering in **bold**.
+- Keep any table to three columns or fewer.
+- Do not include images or code.
+- Reply with the Markdown only: no commentary, and do not wrap it in a code fence.
+
+Topic: Revision notes on how plants make food, covering photosynthesis, the parts of a leaf, and what affects the rate. Include one small table comparing light and dark reactions.`,
+  },
 };

@@ -17,6 +17,7 @@ function renderPanel(overrides: Overrides = {}) {
     onDismissSmartFormatError: vi.fn(),
     canUndoSmartFormat: false,
     onUndoSmartFormat: vi.fn(),
+    penTools: false,
     ...overrides,
   } satisfies React.ComponentProps<typeof InputPanel>;
 

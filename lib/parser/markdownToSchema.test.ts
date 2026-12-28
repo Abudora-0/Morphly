@@ -45,8 +45,8 @@ describe("markdownToSchema", () => {
     const doc = markdownToSchema("- one\n- two\n\n1. first\n2. second");
     expect(doc.blocks[0]).toMatchObject({ type: "list", ordered: false });
     expect(doc.blocks[1]).toMatchObject({ type: "list", ordered: true });
-    const bulletItems = (doc.blocks[0] as { type: "list"; items: import("./schema").InlineSpan[][] }).items;
-    expect(bulletItems.map(plainText)).toEqual(["one", "two"]);
+    const bulletItems = (doc.blocks[0] as { type: "list"; items: import("./schema").ListItem[] }).items;
+    expect(bulletItems.map((item) => plainText(item.spans))).toEqual(["one", "two"]);
   });
 
   it("parses GFM tables into headers/rows", () => {
@@ -84,5 +84,32 @@ describe("markdownToSchema", () => {
     const doc = markdownToSchema("");
     expect(doc.title).toBeUndefined();
     expect(doc.blocks).toEqual([]);
+  });
+
+  it("keeps nested list items with their depth and numbering", () => {
+    const doc = markdownToSchema("1. one\n2. two\n   - inner\n3. three");
+    const list = doc.blocks[0] as Extract<import("./schema").Block, { type: "list" }>;
+
+    expect(list.items.map((item) => [plainText(item.spans), item.level, item.number])).toEqual([
+      ["one", 0, 1],
+      ["two", 0, 2],
+      ["inner", 1, undefined],
+      ["three", 0, 3],
+    ]);
+  });
+
+  it("splits a list around a code block and carries the numbering on", () => {
+    const doc = markdownToSchema("1. run\n\n   ```\n   npm i\n   ```\n2. done");
+
+    expect(doc.blocks.map((block) => block.type)).toEqual(["list", "code", "list"]);
+    expect(doc.blocks[2]).toMatchObject({ items: [{ number: 2 }] });
+  });
+
+  it("resolves reference links instead of dropping their text", () => {
+    const doc = markdownToSchema("See [the docs][d].\n\n[d]: https://x.test");
+
+    expect(doc.blocks[0]).toMatchObject({
+      spans: [{ text: "See " }, { text: "the docs", href: "https://x.test" }, { text: "." }],
+    });
   });
 });

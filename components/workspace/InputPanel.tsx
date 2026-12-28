@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { MAX_TEXT_LENGTH } from "@/lib/limits";
 import { Icon } from "@/components/ui/Icon";
+import { PenToolbar } from "@/components/workspace/PenToolbar";
 
 type InputPanelProps = {
   value: string;
@@ -14,6 +15,8 @@ type InputPanelProps = {
   onDismissSmartFormatError: () => void;
   canUndoSmartFormat: boolean;
   onUndoSmartFormat: () => void;
+  /** Show the styling buttons for handwritten notes. */
+  penTools: boolean;
 };
 
 const TEXT_FILE_PATTERN = /\.(md|markdown|txt|text)$/i;
@@ -28,12 +31,14 @@ export function InputPanel({
   onDismissSmartFormatError,
   canUndoSmartFormat,
   onUndoSmartFormat,
+  penTools,
 }: InputPanelProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [dropError, setDropError] = useState<string | null>(null);
   // Nested dragenter/dragleave on child nodes would otherwise flicker the
   // overlay, so track depth rather than a bare boolean.
   const dragDepth = useRef(0);
+  const textarea = useRef<HTMLTextAreaElement>(null);
 
   const words = value.trim().length === 0 ? 0 : value.trim().split(/\s+/).length;
   const isOverLimit = value.length > MAX_TEXT_LENGTH;
@@ -82,7 +87,7 @@ export function InputPanel({
 
   return (
     <div
-      className="relative flex min-h-0 flex-1 flex-col"
+      className="relative flex h-[60dvh] flex-col lg:h-auto lg:min-h-0 lg:flex-1"
       onDragEnter={handleDragEnter}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes("Files")) e.preventDefault();
@@ -184,7 +189,11 @@ export function InputPanel({
         </div>
       )}
 
+      {penTools && <PenToolbar textarea={textarea} onChange={onChange} />}
+
       <textarea
+        ref={textarea}
+        dir="auto"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={

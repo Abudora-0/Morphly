@@ -39,7 +39,8 @@ export function Hero() {
             Morphly converts pasted text, whether Markdown or raw output from ChatGPT, Claude,
             Gemini, or anywhere else, into a genuine <span className="text-ink">.docx</span>,{" "}
             <span className="text-ink">.xlsx</span>, or <span className="text-ink">.pptx</span> file.
-            Not HTML wrapped in a file extension, but real native formatting, tables, and slides.
+            Not HTML wrapped in a file extension, but real native formatting, tables, and slides. It
+            can also write the same text out as handwritten notes in a PDF.
           </p>
           {/* Stacked layouts put the whole right-hand column after this one,
               which would leave the mark below the buttons. Render it here for

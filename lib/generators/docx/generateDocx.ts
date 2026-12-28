@@ -2,11 +2,13 @@ import {
   AlignmentType,
   BorderStyle,
   Document,
+  ExternalHyperlink,
   HeadingLevel,
   ImageRun,
   LevelFormat,
   Packer,
   Paragraph,
+  type ParagraphChild,
   ShadingType,
   Table,
   TableCell,
@@ -58,8 +60,9 @@ export async function generateDocx(
     }
   }
 
+  const numbering = orderedNumbering();
   for (const block of doc.blocks) {
-    children.push(...blockToDocx(block));
+    children.push(...blockToDocx(block, numbering.referenceFor));
   }
 
   const document = new Document({
@@ -67,30 +70,8 @@ export async function generateDocx(
     creator: "Morphly",
     numbering: {
       config: [
-        {
-          reference: BULLET_LIST,
-          levels: [
-            {
-              level: 0,
-              format: LevelFormat.BULLET,
-              text: "•",
-              alignment: AlignmentType.LEFT,
-              style: { paragraph: { indent: { left: 720, hanging: 360 } } },
-            },
-          ],
-        },
-        {
-          reference: ORDERED_LIST,
-          levels: [
-            {
-              level: 0,
-              format: LevelFormat.DECIMAL,
-              text: "%1.",
-              alignment: AlignmentType.LEFT,
-              style: { paragraph: { indent: { left: 720, hanging: 360 } } },
-            },
-          ],
-        },
+        { reference: BULLET_LIST, levels: listLevels((level) => ({ format: LevelFormat.BULLET, text: level % 2 ? "◦" : "•" })) },
+        ...numbering.configs(),
       ],
     },
     sections: [{ properties: { page: { size: PAGE_SIZES[options.pageSize] } }, children }],
@@ -99,7 +80,44 @@ export async function generateDocx(
   return Packer.toBuffer(document);
 }
 
-function blockToDocx(block: Block): (Paragraph | Table)[] {
+const ORDERED_FORMATS = [LevelFormat.DECIMAL, LevelFormat.LOWER_LETTER, LevelFormat.LOWER_ROMAN];
+const MAX_LIST_LEVEL = 8;
+
+type ReferenceFor = (level: number, number: number) => string;
+
+function listLevels(marker: (level: number) => { format: (typeof LevelFormat)[keyof typeof LevelFormat]; text: string; start?: number }) {
+  return Array.from({ length: MAX_LIST_LEVEL + 1 }, (_, level) => ({
+    level,
+    ...marker(level),
+    alignment: AlignmentType.LEFT,
+    style: { paragraph: { indent: { left: 720 * (level + 1), hanging: 360 } } },
+  }));
+}
+
+/** One Word numbering per sublist, so each starts where its source did. */
+function orderedNumbering() {
+  const starts: number[] = [];
+  const open: { reference: string; next: number }[] = [];
+
+  return {
+    referenceFor(level: number, number: number): string {
+      let list = open[level];
+      if (!list || list.next !== number) {
+        starts.push(number);
+        list = open[level] = { reference: `${ORDERED_LIST}-${starts.length}`, next: number };
+      }
+      list.next += 1;
+      return list.reference;
+    },
+    configs: () =>
+      starts.map((start, i) => ({
+        reference: `${ORDERED_LIST}-${i + 1}`,
+        levels: listLevels((level) => ({ format: ORDERED_FORMATS[level % 3], text: `%${level + 1}.`, start })),
+      })),
+  };
+}
+
+function blockToDocx(block: Block, referenceFor: ReferenceFor): (Paragraph | Table)[] {
   switch (block.type) {
     case "heading":
       return [
@@ -124,13 +142,11 @@ function blockToDocx(block: Block): (Paragraph | Table)[] {
       ];
 
     case "list":
-      return block.items.map(
-        (item) =>
-          new Paragraph({
-            numbering: { reference: block.ordered ? ORDERED_LIST : BULLET_LIST, level: 0 },
-            children: spansToRuns(item),
-          }),
-      );
+      return block.items.map((item) => {
+        const level = Math.min(item.level, MAX_LIST_LEVEL);
+        const reference = item.number === undefined ? BULLET_LIST : referenceFor(level, item.number);
+        return new Paragraph({ numbering: { reference, level }, children: spansToRuns(item.spans) });
+      });
 
     case "code":
       return block.text.split("\n").map(
@@ -221,24 +237,26 @@ function buildTable(headers: string[], rows: string[][]): Table {
   return new Table({ rows: [headerRow, ...bodyRows], width: { size: 100, type: WidthType.PERCENTAGE } });
 }
 
-function spansToRuns(spans: InlineSpan[], extra?: { italics?: boolean }): TextRun[] {
+function spansToRuns(spans: InlineSpan[], extra?: { italics?: boolean }): ParagraphChild[] {
   if (spans.length === 0) return [new TextRun("")];
 
-  return spans.map((span) => {
-    if (span.marks.includes("code")) {
-      return new TextRun({
-        text: span.text,
-        font: CODE_FONT,
-        shading: { type: ShadingType.CLEAR, fill: CODE_SHADING },
-      });
-    }
-
-    return new TextRun({
-      text: span.text,
-      bold: span.marks.includes("bold"),
-      italics: extra?.italics || span.marks.includes("italic"),
-      strike: span.marks.includes("strike"),
-      style: span.href ? "Hyperlink" : undefined,
-    });
+  return spans.flatMap((span): ParagraphChild[] => {
+    // Relative and anchor links have nothing to point at inside a Word file.
+    const link = span.href && /^(https?:|mailto:)/i.test(span.href) ? span.href : undefined;
+    const code = span.marks.includes("code");
+    const runs = span.text.split("\n").map(
+      (text, i) =>
+        new TextRun({
+          text,
+          break: i > 0 ? 1 : undefined,
+          bold: span.marks.includes("bold"),
+          italics: extra?.italics || span.marks.includes("italic"),
+          strike: span.marks.includes("strike"),
+          font: code ? CODE_FONT : undefined,
+          shading: code ? { type: ShadingType.CLEAR, fill: CODE_SHADING } : undefined,
+          style: link ? "Hyperlink" : undefined,
+        }),
+    );
+    return link ? [new ExternalHyperlink({ link, children: runs })] : runs;
   });
 }

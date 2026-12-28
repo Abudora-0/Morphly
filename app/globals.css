@@ -10,6 +10,7 @@
   --word: #2b579a;
   --excel: #217346;
   --ppt: #c8410c;
+  --notes: #5b4b8a;
 }
 
 @theme inline {
@@ -22,6 +23,7 @@
   --color-word: var(--word);
   --color-excel: var(--excel);
   --color-ppt: var(--ppt);
+  --color-notes: var(--notes);
 
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);

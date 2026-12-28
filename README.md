@@ -13,29 +13,52 @@
 [![.DOCX](https://img.shields.io/badge/.DOCX-2B579A?style=flat-square)](#)
 [![.XLSX](https://img.shields.io/badge/.XLSX-217346?style=flat-square)](#)
 [![.PPTX](https://img.shields.io/badge/.PPTX-C8410C?style=flat-square)](#)
+[![Notes .PDF](https://img.shields.io/badge/NOTES_.PDF-5B4B8A?style=flat-square)](#)
 
-**Paste raw text or AI-generated output. Export a real, native Office file.**
+**Paste raw text or AI-generated output. Export a real Office file or a page of handwritten notes.**
 
 [Live demo](https://morphlyy.vercel.app) · [Report a bug](https://github.com/Abudora-0/Morphly/issues)
+
+English · [اردو](docs/i18n/README.ur.md) · [हिन्दी](docs/i18n/README.hi.md) · [简体中文](docs/i18n/README.zh-CN.md) · [Español](docs/i18n/README.es.md) · [Français](docs/i18n/README.fr.md) · [العربية](docs/i18n/README.ar.md)
 
 </div>
 
 ---
 
-Morphly converts pasted text, whether Markdown or raw output from ChatGPT, Claude, Gemini, or anywhere else, into a fully formatted, native `.docx`, `.xlsx`, or `.pptx` file. No accounts, no third-party uploads: everything runs through your own Next.js server.
+Morphly converts pasted text, whether Markdown or raw output from ChatGPT, Claude, Gemini, or anywhere else, into a native `.docx`, `.xlsx`, or `.pptx` file, or into handwritten notes saved as a PDF. There are no accounts. Office files are built by your own Next.js server, and notes are drawn in your browser.
 
 ## Features
 
-- **Three real export formats**: genuine Word, Excel, and PowerPoint files (not HTML-in-a-wrapper), each with format-appropriate structure: tables become real Excel sheets with autofilter, headings become real slide breaks, headings/lists/tables render with native Word styles.
-- **One shared pipeline**: a single Markdown parser and intermediate schema feed all three generators, so behavior stays consistent across formats.
-- **Smart Format**: an optional local-LLM pass (via [Ollama](https://ollama.com)) that cleans up messy, non-Markdown input before conversion.
-- **Per-format configuration**: page size and title-page placement for Word, overview-sheet and header-freeze toggles for Excel, slide size and title-slide toggles for PowerPoint.
-- **Image support**: `![alt](url)` embeds real images in the exported file, fetched and validated server-side (protocol allowlist, private-IP blocking, size/time limits, see [Security](#security)).
-- **No accounts, no database**: paste, convert, download.
+- Word, Excel and PowerPoint exports are real Office files. Headings, lists and tables use native Word styles, each table becomes its own Excel sheet with a filter, and headings start new slides.
+- Handwritten notes, for English text, come in ten handwriting styles. Choose the ink, paper, lines and writing size, and make single words bold, coloured, underlined, highlighted or bigger.
+- Nested and numbered lists, task boxes, footnotes, links and code blocks survive the conversion.
+- Long content continues on a new slide instead of running off the edge.
+- Each format has its own options: page size and title page for Word, overview sheet and frozen header for Excel, slide size and title slide for PowerPoint.
+- An image on its own line, `![alt](url)`, is embedded in Office files after server-side checks (see [Security](#security)). Images inside a sentence are left out, and handwritten notes show a picture's description instead of the picture.
+- Smart Format is an optional pass through a local [Ollama](https://ollama.com) model that tidies messy input before conversion.
+
+## Handwritten notes
+
+Choose Notes .pdf in the workspace. The panel previews the first four pages, and Export .pdf saves all of them.
+
+The settings on the right cover the handwriting (ten styles), text size, ink (five colours), paper (white, cream or yellow), lines (ruled, grid, dots or plain) and page size (A4 or Letter).
+
+To style particular words, select them in the text box and press a button above it. Bold is ordinary Markdown. The other buttons add small tags, which you can also type yourself:
+
+```
+{red}red ink{/red}   {blue}blue{/blue}   {green}green{/green}
+{highlight}marked{/highlight}   {underline}underlined{/underline}   {big}larger{/big}
+```
+
+Word, Excel and PowerPoint exports ignore these tags. Words inside tables keep the page's ink.
+
+The pages are drawn on a canvas with slightly uneven letters and lines, so the result looks written rather than typed. It is still a font, not a copy of anyone's handwriting. Each page is stored as an image, which means the text in the PDF can't be selected or searched.
+
+The fonts come from Google Fonts. They are downloaded when the app is built and served by the app itself.
 
 ## How it works
 
-One shared pipeline backs all three formats:
+One parser feeds every format:
 
 ```
 Pasted text
@@ -48,10 +71,11 @@ MorphlyDocument (headings, paragraphs, lists, tables, quotes, code, images, divi
    │
    ├──► docx generator  (Word)
    ├──► xlsx generator  (Excel: tables become their own sheets)
-   └──► pptx generator  (PowerPoint: headings become slide breaks)
+   ├──► pptx generator  (PowerPoint: headings become slide breaks)
+   └──► notes renderer  (handwritten PDF, in the browser)
 ```
 
-The parsing and schema logic is written once in [`lib/parser/`](lib/parser); each format's renderer in [`lib/generators/`](lib/generators) consumes the same `MorphlyDocument` shape.
+The parsing and schema logic lives in [`lib/parser/`](lib/parser). The Office generators are in [`lib/generators/`](lib/generators) and the notes renderer is in [`lib/notes/`](lib/notes).
 
 ## Getting started
 
@@ -86,9 +110,9 @@ Because of that, Smart Format hides itself on a hosted deployment rather than of
 
 ## Security
 
-- **Rate limiting** and a 100,000-character input cap on both API routes.
-- **Image fetching is SSRF-guarded**: only `http(s)` and `data:` URLs are allowed, the DNS-resolved IP is checked against private/reserved ranges (including cloud metadata addresses) before every request and after every redirect hop, and fetches are capped by size and time.
-- **Image bytes are identified by signature, not by the server's `Content-Type`**, and anything that is not a PNG, JPEG, or GIF is dropped before the dimension parser runs. The parser (`image-size`) has published infinite-loop advisories for its ICNS, JXL, and HEIF paths with no fixed release, and it selects a parser from the magic bytes, so checking first is what keeps those paths unreachable.
+- Rate limiting and a 100,000-character input cap on both API routes.
+- Image fetching is SSRF-guarded: only `http(s)` and `data:` URLs are allowed, the DNS-resolved IP is checked against private/reserved ranges (including cloud metadata addresses) before every request and after every redirect hop, and fetches are capped by size and time.
+- Image bytes are identified by signature, not by the server's `Content-Type`, and anything that is not a PNG, JPEG, or GIF is dropped before the dimension parser runs. The parser (`image-size`) has published infinite-loop advisories for its ICNS, JXL, and HEIF paths with no fixed release, and it selects a parser from the magic bytes, so checking first is what keeps those paths unreachable.
 - A blocked or failed image degrades to a visible "unavailable" notice rather than silently failing the whole export.
 
 ## Project structure
@@ -98,6 +122,7 @@ Because of that, Smart Format hides itself on a hosted deployment rather than of
 - `components/workspace/`: the split-screen UI (source text, format tabs, per-format config, live structure preview)
 - `lib/parser/`: Markdown → `MorphlyDocument` schema
 - `lib/generators/`: `MorphlyDocument` → `.docx` / `.xlsx` / `.pptx`
+- `lib/notes/`: page layout, canvas drawing and PDF writing for handwritten notes
 - `lib/images/`: SSRF-safe image fetching and resolution
 - `lib/llm/`: the Smart Format provider abstraction (Ollama today; swappable)
 

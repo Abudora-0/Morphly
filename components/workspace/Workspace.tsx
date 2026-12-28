@@ -11,6 +11,7 @@ import {
 } from "@/lib/exportPreferences";
 import { InputPanel } from "@/components/workspace/InputPanel";
 import { ConfigPanel } from "@/components/workspace/ConfigPanel";
+import { NotesPane } from "@/components/workspace/NotesPane";
 
 type WorkspaceProps = {
   /** Resolved on the server; see lib/smartFormat.ts. */
@@ -102,30 +103,28 @@ export function Workspace({ smartFormatEnabled }: WorkspaceProps) {
     setError(null);
     setIsConverting(true);
     try {
-      const res = await fetch("/api/convert", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, format, options: options[format] }),
-      });
+      if (format === "notes") {
+        const { notesToPdf } = await import("@/lib/notes/notes");
+        download(await notesToPdf(doc, options.notes), `${doc.title?.slice(0, 60) || "morphly-notes"}.pdf`);
+      } else {
+        const res = await fetch("/api/convert", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, format, options: options[format] }),
+        });
 
-      if (!res.ok) {
-        const body = await res.json().catch(() => null);
-        throw new Error(body?.error ?? `Conversion failed (${res.status}).`);
+        if (!res.ok) {
+          const body = await res.json().catch(() => null);
+          throw new Error(body?.error ?? `Conversion failed (${res.status}).`);
+        }
+
+        const disposition = res.headers.get("Content-Disposition") ?? "";
+        const encoded = disposition.match(/filename\*=UTF-8''([^;]+)/)?.[1];
+        const filename = encoded
+          ? decodeURIComponent(encoded)
+          : (disposition.match(/filename="([^"]+)"/)?.[1] ?? `morphly-export.${format}`);
+        download(await res.blob(), filename);
       }
-
-      const blob = await res.blob();
-      const disposition = res.headers.get("Content-Disposition") ?? "";
-      const filenameMatch = disposition.match(/filename="([^"]+)"/);
-      const filename = filenameMatch?.[1] ?? `morphly-export.${format}`;
-
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
 
       // Briefly confirm on the button itself, so a download that the browser
       // handles silently still produces visible feedback.
@@ -137,7 +136,7 @@ export function Workspace({ smartFormatEnabled }: WorkspaceProps) {
     } finally {
       setIsConverting(false);
     }
-  }, [isEmpty, isConverting, text, format, options]);
+  }, [isEmpty, isConverting, text, format, options, doc]);
 
   useEffect(() => () => {
     if (exportResetTimer.current) clearTimeout(exportResetTimer.current);
@@ -155,7 +154,7 @@ export function Workspace({ smartFormatEnabled }: WorkspaceProps) {
   }, [handleExport]);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col divide-y divide-line border border-line lg:flex-row lg:divide-x lg:divide-y-0">
+    <div className="flex flex-1 flex-col divide-y divide-line border border-line lg:min-h-0 lg:flex-row lg:divide-x lg:divide-y-0">
       <InputPanel
         value={text}
         onChange={handleTextChange}
@@ -166,7 +165,9 @@ export function Workspace({ smartFormatEnabled }: WorkspaceProps) {
         onDismissSmartFormatError={() => setSmartFormatError(null)}
         canUndoSmartFormat={preSmartFormatText !== null}
         onUndoSmartFormat={handleUndoSmartFormat}
+        penTools={format === "notes"}
       />
+      {format === "notes" && !isEmpty && <NotesPane doc={doc} options={options.notes} />}
       <ConfigPanel
         format={format}
         onFormatChange={setFormat}
@@ -182,4 +183,15 @@ export function Workspace({ smartFormatEnabled }: WorkspaceProps) {
       />
     </div>
   );
+}
+
+function download(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }

@@ -7,6 +7,7 @@ import type { DocxOptions, PptxOptions, XlsxOptions } from "@/lib/exportFormat";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { CONVERT_RATE_LIMIT, MAX_TEXT_LENGTH } from "@/lib/limits";
 import { resolveDocumentImages } from "@/lib/images/resolveDocumentImages";
+import type { MorphlyDocument } from "@/lib/parser/schema";
 
 const CONTENT_TYPES = {
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -83,38 +84,44 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const parsed = markdownToSchema(text);
-  const doc = await resolveDocumentImages(parsed);
-
   let buffer: Buffer;
-  switch (format) {
-    case "docx":
-      buffer = await generateDocx(doc, parseDocxOptions(body?.options));
-      break;
-    case "xlsx":
-      buffer = await generateXlsx(doc, parseXlsxOptions(body?.options));
-      break;
-    case "pptx":
-      buffer = await generatePptx(doc, parsePptxOptions(body?.options));
-      break;
+  let filename: string;
+  try {
+    const doc = await resolveDocumentImages(markdownToSchema(text));
+    filename = `${slugify(doc.title) || "morphly-export"}.${format}`;
+    buffer = await generate(format, doc, body?.options);
+  } catch (error) {
+    console.error(error);
+    return NextResponse.json({ error: "Could not build that file from this text." }, { status: 500 });
   }
-
-  const filename = `${slugify(doc.title) || "morphly-export"}.${format}`;
 
   return new NextResponse(new Uint8Array(buffer), {
     status: 200,
     headers: {
       "Content-Type": CONTENT_TYPES[format],
-      "Content-Disposition": `attachment; filename="${filename}"`,
+      // filename* carries titles in other scripts; the plain one must be ASCII.
+      "Content-Disposition": `attachment; filename="${filename.replace(/[^\x20-\x7e]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
     },
   });
+}
+
+function generate(format: SupportedFormat, doc: MorphlyDocument, options: unknown): Promise<Buffer> {
+  switch (format) {
+    case "docx":
+      return generateDocx(doc, parseDocxOptions(options));
+    case "xlsx":
+      return generateXlsx(doc, parseXlsxOptions(options));
+    case "pptx":
+      return generatePptx(doc, parsePptxOptions(options));
+  }
 }
 
 function slugify(title?: string): string {
   if (!title) return "";
   return title
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
+    // Letters, digits and combining marks in any script.
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")
     .replace(/(^-|-$)/g, "")
     .slice(0, 60);
 }

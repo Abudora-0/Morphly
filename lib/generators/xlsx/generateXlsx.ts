@@ -35,14 +35,16 @@ export async function generateXlsx(
   const shouldRenderOverview =
     options.includeOverview && (Boolean(doc.title) || hasNonTableContent || tables.length > 1);
 
+  // Settle every name before the Overview refers to them.
+  const overviewName = shouldRenderOverview ? reserveName("Overview", usedNames) : "";
+  for (const table of tables) table.name = reserveName(table.name, usedNames);
+
   if (shouldRenderOverview) {
-    const overviewName = reserveName("Overview", usedNames);
     buildOverviewSheet(workbook, workbook.addWorksheet(overviewName), doc.title, overviewBlocks, tables);
   }
 
   for (const table of tables) {
-    const sheetName = reserveName(table.name, usedNames);
-    buildTableSheet(workbook.addWorksheet(sheetName), table.headers, table.rows, options.freezeHeader);
+    buildTableSheet(workbook.addWorksheet(table.name), table.headers, table.rows, options.freezeHeader);
   }
 
   if (workbook.worksheets.length === 0) {
@@ -54,7 +56,7 @@ export async function generateXlsx(
 
 // --- Block partitioning -----------------------------------------------
 
-type OverviewEntry = { block: Block; refSheet?: string };
+type OverviewEntry = { block: Block; table?: TableSheet };
 
 function splitBlocks(doc: MorphlyDocument): { overviewBlocks: OverviewEntry[]; tables: TableSheet[] } {
   const overviewBlocks: OverviewEntry[] = [];
@@ -71,9 +73,9 @@ function splitBlocks(doc: MorphlyDocument): { overviewBlocks: OverviewEntry[]; t
 
     if (block.type === "table") {
       tableCount += 1;
-      const name = sanitizeSheetName(lastHeading || `Table ${tableCount}`);
-      tables.push({ name, headers: block.headers, rows: block.rows });
-      overviewBlocks.push({ block, refSheet: name });
+      const table = { name: lastHeading || `Table ${tableCount}`, headers: block.headers, rows: block.rows };
+      tables.push(table);
+      overviewBlocks.push({ block, table });
       continue;
     }
 
@@ -128,11 +130,11 @@ function addOverviewRow(workbook: ExcelJS.Workbook, sheet: ExcelJS.Worksheet, en
     }
 
     case "list": {
-      block.items.forEach((item, i) => {
-        const prefix = block.ordered ? `${i + 1}.` : "•";
-        const row = sheet.addRow([`${prefix} ${plainText(item)}`]);
-        row.alignment = { indent: 1, wrapText: true };
-      });
+      for (const item of block.items) {
+        const prefix = item.number === undefined ? "•" : `${item.number}.`;
+        const row = sheet.addRow([`${prefix} ${plainText(item.spans)}`]);
+        row.alignment = { indent: item.level + 1, wrapText: true };
+      }
       return;
     }
 
@@ -151,7 +153,7 @@ function addOverviewRow(workbook: ExcelJS.Workbook, sheet: ExcelJS.Worksheet, en
     }
 
     case "table": {
-      const row = sheet.addRow([`→ See sheet: ${entry.refSheet}`]);
+      const row = sheet.addRow([`→ See sheet: ${entry.table?.name}`]);
       row.font = { italic: true, color: { argb: "FF2B579A" } };
       return;
     }
@@ -207,7 +209,13 @@ function buildTableSheet(
   });
 
   for (const row of rows) {
-    sheet.addRow(row);
+    const added = sheet.addRow([]);
+    row.forEach((text, i) => {
+      const { value, numFmt } = cellValue(text);
+      const cell = added.getCell(i + 1);
+      cell.value = value;
+      if (numFmt) cell.numFmt = numFmt;
+    });
   }
 
   if (freezeHeader) {
@@ -224,11 +232,26 @@ function columnWidth(header: string, rows: string[][], columnIndex: number): num
   return Math.min(Math.max(longest + 2, MIN_COL_WIDTH), MAX_COL_WIDTH);
 }
 
+// Plain figures become real numbers so they can be summed and sorted. Anything
+// that would lose information (leading zeros, long ids, currencies) stays text.
+function cellValue(text: string): { value: string | number; numFmt?: string } {
+  const match = /^(-?(?:0|[1-9]\d{0,2}(?:,\d{3})+|[1-9]\d*))(\.\d+)?(%)?$/.exec(text.trim());
+  if (!match || text.replace(/\D/g, "").length > 15) return { value: text };
+
+  const [, whole, fraction = "", percent] = match;
+  const number = Number(whole.replace(/,/g, "") + fraction);
+  const decimals = fraction ? `.${"0".repeat(fraction.length - 1)}` : "";
+  if (percent) return { value: number / 100, numFmt: `0${decimals}%` };
+  return { value: number, numFmt: whole.includes(",") ? `#,##0${decimals}` : undefined };
+}
+
 // --- Sheet naming ---------------------------------------------------------
 
 function sanitizeSheetName(raw: string): string {
-  const cleaned = raw.replace(/[\\/*?[\]:]/g, "-").trim();
-  return (cleaned || "Sheet").slice(0, 31);
+  const cleaned = raw.replace(/[\\/*?[\]:]/g, "-").trim().slice(0, 31).replace(/^'+|'+$/g, "");
+  // Excel keeps "History" for itself.
+  if (cleaned.toLowerCase() === "history") return "History sheet";
+  return cleaned || "Sheet";
 }
 
 function reserveName(base: string, used: Set<string>): string {
